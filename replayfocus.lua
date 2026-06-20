@@ -1,19 +1,21 @@
 -- Created by joopez
--- Project: ReplayFocus v.0.9
+-- Project: ReplayFocus v.1.0.0
 -- Built for Toribash v.5.76
 -- /ls replayfocus.lua
+-- /ls replay_focus/replayfocus.lua (dev)
 
 require("toriui.uielement")
 
 -- Variables
 
 local tempReplayName = "replayfocus-tmp"
-local hookName = "rpl_tools_hook"
+local hookName = "replayfocus"
 local minRange = 100
 
 local ws = get_world_state()
 local modname = get_game_rules().mod
 local edited = false
+local smc = nil
 local waitingForModDownload = false
 
 local replayBounds = {
@@ -25,6 +27,7 @@ local replayBounds = {
 local autoModLoading = false
 local autoDefaultTextures = false
 local autoRewinding = true
+local autoSmc = false
 
 -- Functions
 
@@ -44,28 +47,27 @@ end
 
 local function setDefaultTextures()
     custom_echo("Auto-setting default textures", COLORS.GREEN)
-    local players = { "Tori", "Uke" }
-    for i = 0, 1 do
-        runCmd("lp " .. i .. " " .. players[i + 1])
-    end
+    runCmd("lp 0 Tori")
+    runCmd("lp 1 Uke")
 end
 
 local function customFindMod()
     modname = get_game_rules().mod
-    return modname == "classic.tbm" or find_mod(modname)
+    return modname == "classic" or modname == "classic.tbm" or find_mod(modname)
 end
 local function customDownloadMod()
+    waitingForModDownload = true
     local shortName = modname:match("([^/]+)$")
     custom_echo("Mod file not found, trying to load mod: " .. shortName, COLORS.RED)
-    waitingForModDownload = true
     runCmd("dl " .. shortName)
 end
 
 local function modCheck()
     if autoModLoading and not customFindMod() then
         customDownloadMod()
-        return
+        return false
     end
+    return true
 end
 
 local function textureCheck()
@@ -74,8 +76,14 @@ local function textureCheck()
     end
 end
 
+local function setSmc(x)
+    if (not autoSmc or smc == x) then return end
+    smc = x
+    runCmd("smc " .. x)
+end
+
 local function rewindIfOutOfBounds()
-    if (edited) then
+    if (ws.game_type == 0 and edited) then -- can't force cache on mp
         createTempReplay()
         openTempReplay()
         edited = false
@@ -95,13 +103,48 @@ local windowHolder, windowWorkArea, windowMover = TBMenu:spawnMoveableWindow({
     x = 10,
     y = 100,
     w = 320,
-    h = 320,
+    h = 340,
 })
 
 local content = windowWorkArea:addChild({
     pos = { 10, 15 },
     size = { windowWorkArea.size.w - 20, windowWorkArea.size.h - 20 },
 }, true)
+
+local rowHeight = 30
+local height = 35
+local function updateHeight(spacing)
+    local y = height
+    height = height + (spacing or rowHeight)
+    return y
+end
+
+local function spawnToggleEntry(label, initialState, onChange)
+    local y = updateHeight()
+    local labelView = content:addChild({
+        pos = { 0, y },
+        size = { content.size.w - 55, 25 },
+        bgColor = { 0, 0, 0, 0 }
+    })
+    labelView:addAdaptedText(true, label, nil, nil, FONTS.LMEDIUM, LEFTMID, 0.7)
+
+    local toggleView = content:addChild({
+        pos = { content.size.w - 30, y },
+        size = { 30, 25 }
+    })
+    TBMenu:spawnToggle2(toggleView, nil, initialState and 1 or 0, function(value)
+        onChange(value == 1 or value == true)
+    end)
+end
+
+local function prevNext()
+    autoModLoading = false
+    set_option("replaycache", 0)
+    play_next_replay()
+    set_option("replaycache", 2)
+    play_prev_replay()
+    autoModLoading = true
+end
 
 -- Title
 local titleView = content:addChild({
@@ -110,56 +153,26 @@ local titleView = content:addChild({
 })
 titleView:addAdaptedText(true, "ReplayFocus", nil, nil, FONTS.MEDIUM, CENTER, 0.9)
 
--- Mod Loading Toggle
-local modLabelView = content:addChild({
-    pos = { 0, 35 },
-    size = { content.size.w - 55, 25 },
-    bgColor = { 0, 0, 0, 0 }
-})
-modLabelView:addAdaptedText(true, "Mod Loading", nil, nil, FONTS.LMEDIUM, LEFTMID, 0.7)
-local modToggleView = content:addChild({
-    pos = { content.size.w - 30, 35 },
-    size = { 30, 25 }
-})
-TBMenu:spawnToggle2(modToggleView, nil, autoModLoading and 1 or 0, function(value)
-    autoModLoading = (value == 1 or value == true)
+spawnToggleEntry("Mod Loading", autoModLoading, function(value)
+    autoModLoading = value
     modCheck()
 end)
-
--- Default Textures Toggle
-local textureLabelView = content:addChild({
-    pos = { 0, 65 },
-    size = { content.size.w - 55, 25 },
-    bgColor = { 0, 0, 0, 0 }
-})
-textureLabelView:addAdaptedText(true, "Set Default Textures", nil, nil, FONTS.LMEDIUM, LEFTMID, 0.7)
-local textureToggleView = content:addChild({
-    pos = { content.size.w - 30, 65 },
-    size = { 30, 25 }
-})
-TBMenu:spawnToggle2(textureToggleView, nil, autoDefaultTextures and 1 or 0, function(value)
-    autoDefaultTextures = (value == 1 or value == true)
+spawnToggleEntry("Set Default Textures", autoDefaultTextures, function(value)
+    autoDefaultTextures = value
     textureCheck()
 end)
-
--- Rewind Toggle
-local rewindLabelView = content:addChild({
-    pos = { 0, 95 },
-    size = { content.size.w - 55, 25 },
-    bgColor = { 0, 0, 0, 0 }
-})
-rewindLabelView:addAdaptedText(true, "Focus", nil, nil, FONTS.LMEDIUM, LEFTMID, 0.7)
-local rewindToggleView = content:addChild({
-    pos = { content.size.w - 30, 95 },
-    size = { 30, 25 }
-})
-TBMenu:spawnToggle2(rewindToggleView, nil, autoRewinding and 1 or 0, function(value)
-    autoRewinding = (value == 1 or value == true)
+spawnToggleEntry("Auto SMC", autoSmc, function(value)
+    smc = value and 0 or 1
+    runCmd("smc " .. smc)
+    autoSmc = value
+end)
+spawnToggleEntry("Focus", autoRewinding, function(value)
+    autoRewinding = value
 end)
 
 -- Playback range heading
 local rangeHeadingView = content:addChild({
-    pos = { 0, 125 },
+    pos = { 0, updateHeight(25) },
     size = { content.size.w, 25 },
     bgColor = { 0, 0, 0, 0 }
 })
@@ -171,14 +184,14 @@ updateRangeHeading()
 
 -- Start Frame Slider
 local sliderLabelView = content:addChild({
-    pos = { 5, 150 },
+    pos = { 5, height },
     size = { content.size.w - 5, 35 },
     bgColor = { 0, 0, 0, 0 }
 })
 sliderLabelView:addAdaptedText(true, "Start", nil, nil, FONTS.LMEDIUM, LEFTMID, 0.7)
 
 local sliderView = content:addChild({
-    pos = { content.size.w / 4, 150 },
+    pos = { content.size.w / 4, height },
     size = { content.size.w * 0.75, 35 }
 })
 
@@ -202,10 +215,11 @@ local function spawnStartSlider()
         end)
 end
 spawnStartSlider()
+updateHeight()
 
 -- End Frame Offset Slider
 local endFrameLabelView = content:addChild({
-    pos = { 5, 185 },
+    pos = { 5, height },
     size = { content.size.w - 5, 35 },
     bgColor = { 0, 0, 0, 0 }
 })
@@ -213,17 +227,18 @@ endFrameLabelView:addAdaptedText(true, "Frames", nil, nil,
     FONTS.LMEDIUM, LEFTMID, 0.7)
 
 local endSliderView = content:addChild({
-    pos = { content.size.w / 4, 185 },
+    pos = { content.size.w / 4, height },
     size = { content.size.w * 0.75, 35 }
 })
 local function spawnEndSlider()
     endSliderView:kill(true)
     replayBounds.endFrame = math.min(replayBounds.endFrame, ws.game_frame) -- ensure end frame is not out of bounds on spawn
+    local max = math.min(2000, ws.game_frame)                              -- upper limit for better usability
     return TBMenu:spawnSlider2(endSliderView, { x = 5, y = 5, w = endSliderView.size.w - 10, h = 28 },
         replayBounds.endFrame - replayBounds.startFrame, {
             minValue = minRange,
-            maxValue = ws.game_frame,
-            maxValueDisp = ws.game_frame,
+            maxValue = max,
+            maxValueDisp = max,
             darkerMode = true
         }, function(value)
             replayBounds.endFrame = replayBounds.startFrame + math.floor(value)
@@ -231,18 +246,20 @@ local function spawnEndSlider()
         end)
 end
 spawnEndSlider()
+updateHeight(40)
 
 -- info
-local copyright = content:addChild({
-    pos = { 0, content.size.h - 35 },
+local info = content:addChild({
+    pos = { 0, height },
     size = { content.size.w, 15 },
     bgColor = { 0, 0, 0, 0 }
 })
-copyright:addAdaptedText(true, "F1 shows/hides window", nil, nil, FONTS.SMALL, CENTER, 0.6)
+info:addAdaptedText(true, "F1 shows/hides window", nil, nil, FONTS.SMALL, CENTER, 0.6)
+updateHeight(15)
 
 -- copyright
 local copyright = content:addChild({
-    pos = { 0, content.size.h - 20 },
+    pos = { 0, height },
     size = { content.size.w, 15 },
     bgColor = { 0, 0, 0, 0 }
 })
@@ -250,27 +267,34 @@ copyright:addAdaptedText(true, "script by joopez", nil, nil, FONTS.SMALL, CENTER
 
 -- General
 
-if get_option("replaycache") < 1 then set_option("replaycache", 2) end
+if get_option("replaycache") < 2 then
+    set_option("replaycache", 2)
+end
+
+windowHolder.killAction = function()
+    remove_hooks(hookName)
+    custom_echo("Exit complete, matanee~~", COLORS.VIOLET)
+end
 
 -- Hooks
-
-add_hook("enter_frame", hookName, function()
+add_hook("enter_frame", hookName, function()    -- per frame
+    ws = get_world_state()
+    if (ws.replay_mode == 1) then
+        setSmc(0)
+    else
+        setSmc(1)
+        edited = true
+    end
     ws = get_world_state()
     if ws.match_frame % 10 ~= 0 then return end --check every 10 frames to reduce overhead
-    if not get_replay_cache() then return end   --if replay cache is not active, do nothing
     if ws.replay_mode > 0 and autoRewinding then
         rewindIfOutOfBounds()
     end
 end)
 
-add_hook("exit_freeze", hookName, function()
+add_hook("match_begin", hookName, function() --replay change
     ws = get_world_state()
-    if (ws.replay_mode == 0) then edited = true end
-end)
-
-add_hook("match_begin", hookName, function()
-    ws = get_world_state()
-    modCheck()
+    if not modCheck() then return end
     textureCheck()
     spawnStartSlider()
     spawnEndSlider()
@@ -280,9 +304,12 @@ end)
 add_hook("downloader_complete", hookName, function()
     if (waitingForModDownload and customFindMod()) then
         custom_echo("Download complete for: " .. modname, COLORS.GREEN)
+        if (ws.game_type == 0) then
+            prevNext()
+        else
+            runCmd("reconnect", true)
+        end
         waitingForModDownload = false
-        play_next_replay()
-        play_prev_replay()
     end
 end)
 
@@ -294,10 +321,5 @@ add_hook("key_up", hookName, function(key)
         windowHolder:show(true)
     end
 end)
-
-windowHolder.killAction = function()
-    remove_hooks(hookName)
-    custom_echo("Exit complete, matanee~~", COLORS.VIOLET)
-end
 
 custom_echo("Script active", COLORS.VIOLET)

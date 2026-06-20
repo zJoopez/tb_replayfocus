@@ -53,7 +53,6 @@ end
 
 local function customFindMod()
     modname = get_game_rules().mod
-    print(modname)
     return modname == "classic" or modname == "classic.tbm" or find_mod(modname)
 end
 local function customDownloadMod()

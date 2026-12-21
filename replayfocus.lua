@@ -98,6 +98,12 @@ local function rewindIfOutOfBounds()
     end
 end
 
+-- a new /ls replaces the running one: its window goes, so its cross can't remove this one's hooks
+if REPLAY_FOCUS then pcall(REPLAY_FOCUS.quit) end
+remove_hooks(hookName)
+local handle = {}
+REPLAY_FOCUS = handle
+
 -- UI
 local windowHolder, windowWorkArea, windowMover = TBMenu:spawnMoveableWindow({
     x = 10,
@@ -276,13 +282,25 @@ copyright:addAdaptedText(true, "script by joopez", nil, nil, FONTS.SMALL, CENTER
 
 -- General
 
+-- the player's own value goes back on close
+local cacheBefore = nil
 if get_option("replaycache") < 2 then
+    cacheBefore = get_option("replaycache")
     set_option("replaycache", 2)
 end
 
+-- the cross and a new /ls end here
 windowHolder.killAction = function()
     remove_hooks(hookName)
-    custom_echo("Exit complete, matanee~~", COLORS.VIOLET)
+    -- unless the player changed it meanwhile (not 2 any more)
+    if cacheBefore and get_option("replaycache") == 2 then set_option("replaycache", cacheBefore) end
+    if REPLAY_FOCUS == handle then REPLAY_FOCUS = nil end
+    if not handle.silent then custom_echo("Exit complete, matanee~~", COLORS.VIOLET) end
+end
+
+function handle.quit()
+    handle.silent = true
+    windowHolder:kill()
 end
 
 -- Hooks

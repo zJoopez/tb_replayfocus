@@ -59,7 +59,7 @@ local function customDownloadMod()
     waitingForModDownload = true
     local shortName = modname:match("([^/]+)$")
     custom_echo("Mod file not found, trying to load mod: " .. shortName, COLORS.RED)
-    runCmd("dl " .. shortName)
+    runCmd("dl " .. shortName:lower())
 end
 
 local function modCheck()
@@ -195,11 +195,16 @@ local sliderView = content:addChild({
     size = { content.size.w * 0.75, 35 }
 })
 
+-- New UIElements always start shown, even under a hidden parent
+local function matchParentVisibility(view)
+    if not view.displayed then view:hide() end
+end
+
 local function spawnStartSlider()
     sliderView:kill(true)
     local maxFrame = ws.game_frame - minRange
     replayBounds.startFrame = math.min(replayBounds.startFrame, maxFrame) -- ensure start frame is not out of bounds on spawn
-    return TBMenu:spawnSlider2(sliderView, { x = 5, y = 5, w = sliderView.size.w - 10, h = 28 },
+    local slider = TBMenu:spawnSlider2(sliderView, { x = 5, y = 5, w = sliderView.size.w - 10, h = 28 },
         replayBounds.startFrame, {
             minValue = 0,
             maxValue = maxFrame,
@@ -213,6 +218,8 @@ local function spawnStartSlider()
 
             updateRangeHeading()
         end)
+    matchParentVisibility(sliderView)
+    return slider
 end
 spawnStartSlider()
 updateHeight()
@@ -234,7 +241,7 @@ local function spawnEndSlider()
     endSliderView:kill(true)
     replayBounds.endFrame = math.min(replayBounds.endFrame, ws.game_frame) -- ensure end frame is not out of bounds on spawn
     local max = math.min(2000, ws.game_frame)                              -- upper limit for better usability
-    return TBMenu:spawnSlider2(endSliderView, { x = 5, y = 5, w = endSliderView.size.w - 10, h = 28 },
+    local slider = TBMenu:spawnSlider2(endSliderView, { x = 5, y = 5, w = endSliderView.size.w - 10, h = 28 },
         replayBounds.endFrame - replayBounds.startFrame, {
             minValue = minRange,
             maxValue = max,
@@ -244,6 +251,8 @@ local function spawnEndSlider()
             replayBounds.endFrame = replayBounds.startFrame + math.floor(value)
             updateRangeHeading()
         end)
+    matchParentVisibility(endSliderView)
+    return slider
 end
 spawnEndSlider()
 updateHeight(40)

@@ -10,6 +10,7 @@ require("toriui.uielement")
 
 local tempReplayName = "replayfocus-tmp"
 local hookName = "replayfocus"
+local fitHook = "replayfocus_fit" -- one draw2d after a replay loads (the cut has hookName's draw2d)
 local minRange = 100
 
 local ws = get_world_state()
@@ -40,9 +41,11 @@ local function createTempReplay()
     runCmd("savereplay " .. tempReplayName)
 end
 
+-- the path under replay/: savereplay writes to my replays/ (the bare name failed: "Unable to open
+-- replay/replayfocus-tmp.rpl")
 local function openTempReplay()
     custom_echo("Opening temp replay: " .. tempReplayName, COLORS.ORANGE)
-    open_replay(tempReplayName .. ".rpl", 2)
+    open_replay("my replays/" .. tempReplayName .. ".rpl", 2)
 end
 
 local function setDefaultTextures()
@@ -92,6 +95,7 @@ local function rewindIfOutOfBounds()
     local startFrame = math.min(replayBounds.startFrame, ws.game_frame - minRange) -- extra protection
     local currentFrame = ws.match_frame or 0
     if currentFrame < startFrame or currentFrame > replayBounds.endFrame then
+        if get_replay_cache() == 0 then return end -- does nothing uncached (multiplayer)
         rewind_replay_to_frame(startFrame)
         -- custom_echo("Replay out of bounds at frame " .. currentFrame .. ", rewinding to " .. startFrame,
         --     COLORS.VIOLET)
@@ -371,6 +375,7 @@ end
 -- a new /ls replaces the running one: its window goes, so its cross can't remove this one's hooks
 if REPLAY_FOCUS then pcall(REPLAY_FOCUS.quit) end
 remove_hooks(hookName)
+remove_hooks(fitHook)
 local handle = {}
 REPLAY_FOCUS = handle
 
@@ -943,19 +948,70 @@ copyright:addAdaptedText(true, "script by joopez", nil, nil, FONTS.SMALL, CENTER
 
 -- General
 
--- the player's own value goes back on close
-local cacheBefore = nil
-if get_option("replaycache") < 2 then
-    cacheBefore = get_option("replaycache")
+-- Turning the cache on or changing its size (memsize 0-3: 1024-8192 frames) under a playing replay breaks it until
+-- another loads, also in the game's own viewer. So with a replay playing both happen only right before reopening it
+-- The cache stays on after close (closing and loading again on a replay broke it when close turned it off)
+local sizeBefore = get_option("memsize") -- the player's own, given back on close
+local sizeSet -- the size this script set
+
+if ws.replay_mode ~= 1 and get_option("replaycache") < 2 then -- no replay playing: the cache on at once
     set_option("replaycache", 2)
+end
+
+---The smallest cache size holding a replay this long, not below the player's own; nil: none does
+local function sizeFor(frames)
+    for s = sizeBefore, 3 do
+        if frames <= 1024 * 2 ^ s then return s end
+    end
+end
+
+---Opens the playing replay again by next then previous, as the mod download reload does (lands on the same replay:
+---prevnext_probe, 8 of 8): next without the cache (no caching a big replay), previous with it at this size
+local reopening = false -- inside reopen: its loads aren't the player's
+local reopened = false -- the replay loaded last is our reopen
+
+local function reopen(size)
+    local mods = autoModLoading
+    autoModLoading = false
+    reopening = true
+    set_option("replaycache", 0)
+    play_next_replay()
+    set_option("replaycache", 2)
+    -- with the cache on, as memsize_probe measured it taking effect at once; set with it off, a 5000-frame replay still
+    -- loaded at 2048
+    if size ~= get_option("memsize") then
+        set_option("memsize", size)
+        sizeSet = size
+    end
+    play_prev_replay()
+    autoModLoading = mods
+    reopening, reopened = false, true
+end
+
+---A single-player replay loaded without the cache, or too long for its size, gets both and is opened again
+local function fitReplay()
+    local ours = reopened
+    reopened = false
+    ws = get_world_state()
+    if ws.game_type ~= 0 or ws.replay_mode ~= 1 or get_replay_cache() > 0 then return end
+    local size = sizeFor(ws.game_frame)
+    if not size then
+        custom_echo("This replay is too long for the replay cache, Focus can't rewind it", COLORS.ORANGE)
+        return
+    end
+    -- our own reopen came back without a cache: the game couldn't make one (low memory), another wouldn't either
+    if ours then return end
+    reopen(math.max(size, get_option("memsize")))
 end
 
 -- the cross and a new /ls end here
 windowHolder.killAction = function()
     if cutTask then finishCut() end -- gives the replay speed back
     remove_hooks(hookName)
-    -- unless the player changed it meanwhile (not 2 any more)
-    if cacheBefore and get_option("replaycache") == 2 then set_option("replaycache", cacheBefore) end
+    remove_hooks(fitHook)
+    -- a raised size back, unless the player changed it meanwhile. Under a playing replay this breaks it until another
+    -- loads, as any size change does
+    if sizeSet and sizeSet ~= sizeBefore and get_option("memsize") == sizeSet then set_option("memsize", sizeBefore) end
     if REPLAY_FOCUS == handle then REPLAY_FOCUS = nil end
     if not handle.silent then custom_echo("Exit complete, matanee~~", COLORS.VIOLET) end
 end
@@ -991,6 +1047,12 @@ add_hook("match_begin", hookName, function() --replay change
     spawnStartSlider()
     spawnEndSlider()
     updateRangeHeading()
+    if not reopening then reopened = false end -- the player's own load
+    -- once the load is done
+    add_hook("draw2d", fitHook, function()
+        remove_hook("draw2d", fitHook)
+        fitReplay()
+    end)
 end)
 
 add_hook("downloader_complete", hookName, function()
@@ -1013,5 +1075,8 @@ add_hook("key_up", hookName, function(key)
         windowHolder:show(true)
     end
 end)
+
+-- a replay opened without the cache before the script
+fitReplay()
 
 custom_echo("Script active", COLORS.VIOLET)

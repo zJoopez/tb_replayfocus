@@ -1,7 +1,19 @@
 # ReplayFocus: cleanup and optimization plan
 
-Target: `replay_focus/replayfocus.lua` (the repo). The top-level `data/script/replayfocus.lua` is the same file
-minus one fix (`dl` with the mod's name lower-cased, uncommitted here). Not started.
+Target: `replay_focus/replayfocus.lua` (the repo). The top-level `data/script/replayfocus.lua` is the released
+`main` (v1.0.0).
+
+## Status (read from the code, 2026-12-24)
+
+Plan steps:
+- **Done:** 1 (`REPLAY_FOCUS`: a reload replaces the running copy).
+- **Partly:** 2 (closing removes the hooks and gives back `memsize`; `smc` stays as Auto SMC last set it).
+- **Solved differently:** 3 (the cache is turned on with no replay playing, or right before reopening one, and stays on
+  after close: switching it under a playing replay breaks that replay). 5 (F1 toggles every joopez script's window, on
+  purpose, not swallowed).
+- **Open:** 4 (two `get_world_state()` a frame), 6 (`prevNext` turns Mod Loading back on; a replay under 100 frames gives
+  a negative start), 7, 8 (at the next release).
+- **Atmo Play:** loading Replay Focus still turns on the cache that Atmo Play keeps off for mods with props.
 
 ## Findings (read from the code, 2026-11-26)
 
@@ -51,6 +63,4 @@ comes back; in game: `/ls` twice (one window), close (replaycache back), Focus s
 
 ## Open
 
-- A reload: replace the running instance, or show its window?
-- Which key instead of F1, or F1 only while MGE isn't running?
-- With Atmo Play's prop mods (cache off): Focus off with a message (planned), or something else?
+- With Atmo Play's prop mods (cache off): Focus off with a message, or something else?

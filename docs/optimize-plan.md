@@ -6,13 +6,13 @@ Target: `replay_focus/replayfocus.lua` (the repo). The top-level `data/script/re
 ## Status (read from the code, 2026-12-24)
 
 Plan steps:
-- **Done:** 1 (`REPLAY_FOCUS`: a reload replaces the running copy).
+- **Done:** 1 (`REPLAY_FOCUS`: a reload replaces the running copy), 6 (`prevNext` gives Mod Loading back as it was;
+  replays of 100 frames or less start at 0 and play whole, their range grows back in a longer one).
 - **Partly:** 2 (closing removes the hooks and gives back `memsize`; `smc` stays as Auto SMC last set it).
 - **Solved differently:** 3 (the cache is turned on with no replay playing, or right before reopening one, and stays on
   after close: switching it under a playing replay breaks that replay). 5 (F1 toggles every joopez script's window, on
   purpose, not swallowed).
-- **Open:** 4 (two `get_world_state()` a frame), 6 (`prevNext` turns Mod Loading back on; a replay under 100 frames gives
-  a negative start), 7, 8 (at the next release).
+- **Open:** 4 (two `get_world_state()` a frame), 7, 8 (at the next release).
 - **Atmo Play:** loading Replay Focus still turns on the cache that Atmo Play keeps off for mods with props.
 
 ## Findings (read from the code, 2026-11-26)

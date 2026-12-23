@@ -32,6 +32,11 @@ local autoSmc = false
 
 -- Functions
 
+---The last frame Focus can start at, 0 in replays shorter than minRange
+local function lastStart()
+    return math.max(0, ws.game_frame - minRange)
+end
+
 local function custom_echo(msg, color)
     if color < 10 then color = "0" .. color end
     echo("^" .. COLORS.BLOSSOM .. "[ReplayFocus] ^" .. color .. msg)
@@ -92,7 +97,7 @@ local function rewindIfOutOfBounds()
         edited = false
         return
     end
-    local startFrame = math.min(replayBounds.startFrame, ws.game_frame - minRange) -- extra protection
+    local startFrame = math.min(replayBounds.startFrame, lastStart()) -- extra protection
     local currentFrame = ws.match_frame or 0
     if currentFrame < startFrame or currentFrame > replayBounds.endFrame then
         if get_replay_cache() == 0 then return end -- does nothing uncached (multiplayer)
@@ -419,12 +424,13 @@ local function spawnToggleEntry(label, initialState, onChange)
 end
 
 local function prevNext()
+    local mods = autoModLoading
     autoModLoading = false
     set_option("replaycache", 0)
     play_next_replay()
     set_option("replaycache", 2)
     play_prev_replay()
-    autoModLoading = true
+    autoModLoading = mods
 end
 
 -- Title
@@ -483,16 +489,17 @@ end
 
 local function spawnStartSlider()
     sliderView:kill(true)
-    local maxFrame = ws.game_frame - minRange
+    local maxFrame = lastStart()
     replayBounds.startFrame = math.min(replayBounds.startFrame, maxFrame) -- ensure start frame is not out of bounds on spawn
     local slider = TBMenu:spawnSlider2(sliderView, { x = 5, y = 5, w = sliderView.size.w - 10, h = 28 },
         replayBounds.startFrame, {
             minValue = 0,
-            maxValue = maxFrame,
+            maxValue = math.max(1, maxFrame), -- the slider divides by its range
             maxValueDisp = maxFrame,
             decimal = 0,
             darkerMode = true
         }, function(value)
+            if maxFrame == 0 then return end
             local currentOffset = math.max(minRange, replayBounds.endFrame - replayBounds.startFrame) -- maintain offset if end is already ahead, otherwise start moving end with start
             replayBounds.startFrame = math.floor(value)
             replayBounds.endFrame = replayBounds.startFrame + currentOffset
@@ -520,11 +527,12 @@ local endSliderView = content:addChild({
 })
 local function spawnEndSlider()
     endSliderView:kill(true)
-    replayBounds.endFrame = math.min(replayBounds.endFrame, ws.game_frame) -- ensure end frame is not out of bounds on spawn
+    -- in bounds, and at least minRange long again after a shorter replay
+    replayBounds.endFrame = math.min(math.max(replayBounds.endFrame, replayBounds.startFrame + minRange), ws.game_frame)
     local max = math.min(2000, ws.game_frame)                              -- upper limit for better usability
     local slider = TBMenu:spawnSlider2(endSliderView, { x = 5, y = 5, w = endSliderView.size.w - 10, h = 28 },
         replayBounds.endFrame - replayBounds.startFrame, {
-            minValue = minRange,
+            minValue = math.min(minRange, max - 1), -- below max: the slider divides by its range
             maxValue = max,
             maxValueDisp = max,
             darkerMode = true

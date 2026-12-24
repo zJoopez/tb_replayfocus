@@ -1,6 +1,6 @@
 # Cut: the focus range into a new replay
 
-Status: built into replayfocus.lua (v1.1.0); user's cuts work in game (sewer_parkour, test2 / Atmo Play); offline checks pass.
+Status: built into rf.lua (v1.1.0); user's cuts work in game (sewer_parkour, test2 / Atmo Play); offline checks pass.
 
 ## Replay format (measured on 816 local replays, 2026-12-21)
 
@@ -42,7 +42,7 @@ Cut starts exactly at the focus start S, from the replay Focus has open and cach
    and moving objects' too. Velocities from those: linear = (pos S - pos S-1) / 0.006; angular = 2 vec(dq) /
    (w(dq) 0.006), dq = q S x conj(q S-1) (world). Extra bodies (21+) into `X*`. The file's own lines are used where its
    frame at S has them; statics keep their last line.
-3. Cut (`RplCut` in replayfocus.lua, pure Lua): header with matchframes = length; first frame: gone joints (union of
+3. Cut (`RplCut` in rf.lua, pure Lua): header with matchframes = length; first frame: gone joints (union of
    `CRUSH` / `FRACT`), joints so far (changes merged; a new dismemberment relaxes the player's joints), grips (changes
    merged per hand), objects (see Objects), bodies, camera key in effect. Later frames and camera keys renumbered,
    copied unchanged. Refuses replays whose frames go back.

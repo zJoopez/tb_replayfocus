@@ -1,6 +1,6 @@
 # ReplayFocus: cleanup and optimization plan
 
-Target: `replay_focus/replayfocus.lua` (the repo). The top-level `data/script/replayfocus.lua` is the released
+Target: `rf/rf.lua` (the repo). The top-level `data/script/replayfocus.lua` is the released
 `main` (v1.0.0).
 
 ## Status (read from the code, 2026-12-24)

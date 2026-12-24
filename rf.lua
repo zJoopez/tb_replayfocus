@@ -1,8 +1,8 @@
 -- Created by joopez
 -- Project: ReplayFocus v.1.1.0
 -- Built for Toribash v.5.76
--- /ls replayfocus.lua
--- /ls replay_focus/replayfocus.lua (dev)
+-- /ls rf.lua
+-- /ls rf/rf.lua (dev)
 
 require("toriui.uielement")
 

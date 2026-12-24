@@ -32,7 +32,7 @@ UI provides simple checkbox toggles and two sliders to set a focus portion.
 <h2>Installation</h2>
 
 download the script and toss it to the script folder of the game.
-you can then select it ingame from scripts section or use /ls replayfocus.lua
+you can then select it ingame from scripts section or use /ls rf.lua
 
 <h2>Requirements</h2>
 enable replay speed setting (for cache, tries to enable if off)

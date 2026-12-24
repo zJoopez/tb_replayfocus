@@ -14,7 +14,7 @@ Plan steps:
   purpose, not swallowed).
 - **Open:** 4 (two `get_world_state()` a frame), 7, 8 (at the next release).
 - **Atmo Play** (user, 2026-12-24): its props need the cache off, Focus and Cut need it on. While it runs (`ATMOPLAY`) both are
-  blocked (heading and button say so) and the cache is left to Atmo Play, which turns it off for mods with props. Dropped:
+  blocked (one line stands in for their rows) and the cache is left to Atmo Play, which turns it off for mods with props. Dropped:
   forcing the cache off and reopening cached replays (more code), neither script starting beside the other (loses Mod
   Loading, Default Textures, Auto SMC).
 

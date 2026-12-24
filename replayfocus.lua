@@ -411,16 +411,18 @@ local function updateHeight(spacing)
     return y
 end
 
-local function spawnToggleEntry(label, initialState, onChange)
+---@param parent UIElement? content when nil
+local function spawnToggleEntry(label, initialState, onChange, parent)
+    parent = parent or content
     local y = updateHeight()
-    local labelView = content:addChild({
+    local labelView = parent:addChild({
         pos = { 0, y },
         size = { content.size.w - 55, 25 },
         bgColor = { 0, 0, 0, 0 }
     })
     labelView:addAdaptedText(true, label, nil, nil, FONTS.LMEDIUM, LEFTMID, 0.7)
 
-    local toggleView = content:addChild({
+    local toggleView = parent:addChild({
         pos = { content.size.w - 30, y },
         size = { 30, 25 }
     })
@@ -459,31 +461,39 @@ spawnToggleEntry("Auto SMC", autoSmc, function(value)
     runCmd("smc " .. smc)
     autoSmc = value
 end)
+
+-- the Focus and Cut rows, hidden together beside Atmo Play. As big as content: their places count from its top
+local focusRows = content:addChild({
+    pos = { 0, 0 },
+    size = { content.size.w, content.size.h },
+    bgColor = { 0, 0, 0, 0 }
+})
+local focusRowsTop = height
 spawnToggleEntry("Focus", autoRewinding, function(value)
     autoRewinding = value
-end)
+end, focusRows)
 
 -- Playback range heading
-local rangeHeadingView = content:addChild({
+local rangeHeadingView = focusRows:addChild({
     pos = { 0, updateHeight(25) },
     size = { content.size.w, 25 },
     bgColor = { 0, 0, 0, 0 }
 })
 local function updateRangeHeading()
-    rangeHeadingView:addAdaptedText(true, atmoPlayRuns() and "Focus doesn't work with Atmo Play"
-        or "Focus Frames: " .. replayBounds.startFrame .. " - " .. replayBounds.endFrame, nil, nil, FONTS.LMEDIUM, LEFTMID, 0.7)
+    rangeHeadingView:addAdaptedText(true, "Focus Frames: " .. replayBounds.startFrame .. " - " .. replayBounds.endFrame,
+        nil, nil, FONTS.LMEDIUM, LEFTMID, 0.7)
 end
 updateRangeHeading()
 
 -- Start Frame Slider
-local sliderLabelView = content:addChild({
+local sliderLabelView = focusRows:addChild({
     pos = { 5, height },
     size = { content.size.w - 5, 35 },
     bgColor = { 0, 0, 0, 0 }
 })
 sliderLabelView:addAdaptedText(true, "Start", nil, nil, FONTS.LMEDIUM, LEFTMID, 0.7)
 
-local sliderView = content:addChild({
+local sliderView = focusRows:addChild({
     pos = { content.size.w / 4, height },
     size = { content.size.w * 0.75, 35 }
 })
@@ -519,7 +529,7 @@ spawnStartSlider()
 updateHeight()
 
 -- End Frame Offset Slider
-local endFrameLabelView = content:addChild({
+local endFrameLabelView = focusRows:addChild({
     pos = { 5, height },
     size = { content.size.w - 5, 35 },
     bgColor = { 0, 0, 0, 0 }
@@ -527,7 +537,7 @@ local endFrameLabelView = content:addChild({
 endFrameLabelView:addAdaptedText(true, "Frames", nil, nil,
     FONTS.LMEDIUM, LEFTMID, 0.7)
 
-local endSliderView = content:addChild({
+local endSliderView = focusRows:addChild({
     pos = { content.size.w / 4, height },
     size = { content.size.w * 0.75, 35 }
 })
@@ -556,7 +566,7 @@ updateHeight(40)
 local CUT_STEP = 0.006 -- physics step (s): a body's velocity is its move over one frame / this
 local CUT_WAIT = 3 -- draws after a rewind before the game's bodies are the new frame's
 local darker = TB_MENU_DEFAULT_DARKER_COLOR
-local cutButton = content:addChild({
+local cutButton = focusRows:addChild({
     pos = { 0, height },
     size = { content.size.w, 26 },
     interactive = true,
@@ -569,7 +579,7 @@ local cutButton = content:addChild({
 })
 cutButton:addAdaptedText(false, "Cut to new replay", nil, nil, FONTS.LMEDIUM, CENTERMID, 0.7)
 updateHeight(30)
-local cutResult = content:addChild({
+local cutResult = focusRows:addChild({
     pos = { 0, height },
     size = { content.size.w, 20 },
     bgColor = { 0, 0, 0, 0 }
@@ -928,26 +938,36 @@ cutButton:addMouseUpHandler(function()
     end)
 end)
 
+-- stands in for the rows
+local atmoPlayNote = content:addChild({
+    pos = { 0, focusRowsTop },
+    size = { content.size.w, height - focusRowsTop },
+    bgColor = { 0, 0, 0, 0 }
+})
+atmoPlayNote:addAdaptedText(true, "Focus and Cut don't work\nwith Atmo Play", nil, nil, FONTS.LMEDIUM, CENTERMID, 0.7)
+
+local besideAtmoPlay
 local cutAvailable -- in a replay: the button is greyed out elsewhere
-local besideAtmoPlay = atmoPlayRuns()
-local function updateCutButton(state)
+---@param shown boolean? the window was just shown, which shows every row and turns the button on
+local function updateRows(state, shown)
+    if not content.displayed then return end -- F1 calls it again
     local atmoPlay = atmoPlayRuns()
-    local now = state.replay_mode > 0 and not atmoPlay
-    if now == cutAvailable and atmoPlay == besideAtmoPlay then return end
-    if atmoPlay ~= besideAtmoPlay then
+    local canCut = state.replay_mode > 0 and not atmoPlay
+    if not shown and atmoPlay == besideAtmoPlay and canCut == cutAvailable then return end
+    if shown or atmoPlay ~= besideAtmoPlay then
         besideAtmoPlay = atmoPlay
-        updateRangeHeading()
+        local on, off = focusRows, atmoPlayNote
+        if atmoPlay then on, off = off, on end
+        off:hide()
+        on:show()
     end
-    cutAvailable = now
-    if now then
-        cutButton:activate()
-        setCutResult(" ")
-    else
-        cutButton:deactivate()
-        setCutResult(atmoPlay and "Cut doesn't work with Atmo Play" or "Watch a replay to cut it")
+    if canCut then cutButton:activate() else cutButton:deactivate() end
+    if canCut ~= cutAvailable then
+        cutAvailable = canCut
+        setCutResult(canCut and " " or "Watch a replay to cut it")
     end
 end
-updateCutButton(ws)
+updateRows(ws)
 
 -- info
 local info = content:addChild({
@@ -1045,7 +1065,7 @@ end
 add_hook("enter_frame", hookName, function()    -- per frame
     if cutTask then return end -- the cut rewinds by itself
     ws = get_world_state()
-    updateCutButton(ws)
+    updateRows(ws)
     if (ws.replay_mode == 1) then
         setSmc(0)
     else
@@ -1061,7 +1081,7 @@ end)
 
 add_hook("match_begin", hookName, function() --replay change
     ws = get_world_state()
-    updateCutButton(ws)
+    updateRows(ws)
     if not modCheck() then return end
     textureCheck()
     spawnStartSlider()
@@ -1093,6 +1113,7 @@ add_hook("key_up", hookName, function(key)
         windowHolder:hide(true)
     else
         windowHolder:show(true)
+        updateRows(get_world_state(), true)
     end
 end)
 

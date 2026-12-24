@@ -13,7 +13,10 @@ Plan steps:
   after close: switching it under a playing replay breaks that replay). 5 (F1 toggles every joopez script's window, on
   purpose, not swallowed).
 - **Open:** 4 (two `get_world_state()` a frame), 7, 8 (at the next release).
-- **Atmo Play:** loading Replay Focus still turns on the cache that Atmo Play keeps off for mods with props.
+- **Atmo Play** (user, 2026-12-24): its props need the cache off, Focus and Cut need it on. While it runs (`ATMOPLAY`) both are
+  blocked (heading and button say so) and the cache is left to Atmo Play, which turns it off for mods with props. Dropped:
+  forcing the cache off and reopening cached replays (more code), neither script starting beside the other (loses Mod
+  Loading, Default Textures, Auto SMC).
 
 ## Findings (read from the code, 2026-11-26)
 
@@ -63,4 +66,4 @@ comes back; in game: `/ls` twice (one window), close (replaycache back), Focus s
 
 ## Open
 
-- With Atmo Play's prop mods (cache off): Focus off with a message, or something else?
+- MGE turns the cache off for mods with props too; Replay Focus doesn't look for MGE.

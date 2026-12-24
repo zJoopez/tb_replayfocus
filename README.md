@@ -38,5 +38,6 @@ you can then select it ingame from scripts section or use /ls replayfocus.lua
 enable replay speed setting (for cache, tries to enable if off)
 newer version of game is ideal
 new menu on? (for UI)
+Focus and Cut don't work while Atmo Play is running, the rest does
 
 </div>

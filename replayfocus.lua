@@ -32,6 +32,12 @@ local autoSmc = false
 
 -- Functions
 
+---Focus and Cut need the replay cache, Atmo Play's props need it off: while it runs both are blocked and the cache is
+---left to it
+local function atmoPlayRuns()
+    return ATMOPLAY ~= nil
+end
+
 ---The last frame Focus can start at, 0 in replays shorter than minRange
 local function lastStart()
     return math.max(0, ws.game_frame - minRange)
@@ -426,9 +432,9 @@ end
 local function prevNext()
     local mods = autoModLoading
     autoModLoading = false
-    set_option("replaycache", 0)
+    if not atmoPlayRuns() then set_option("replaycache", 0) end
     play_next_replay()
-    set_option("replaycache", 2)
+    if not atmoPlayRuns() then set_option("replaycache", 2) end
     play_prev_replay()
     autoModLoading = mods
 end
@@ -464,8 +470,8 @@ local rangeHeadingView = content:addChild({
     bgColor = { 0, 0, 0, 0 }
 })
 local function updateRangeHeading()
-    rangeHeadingView:addAdaptedText(true, "Focus Frames: " .. replayBounds.startFrame .. " - " .. replayBounds.endFrame,
-        nil, nil, FONTS.LMEDIUM, LEFTMID, 0.7)
+    rangeHeadingView:addAdaptedText(true, atmoPlayRuns() and "Focus doesn't work with Atmo Play"
+        or "Focus Frames: " .. replayBounds.startFrame .. " - " .. replayBounds.endFrame, nil, nil, FONTS.LMEDIUM, LEFTMID, 0.7)
 end
 updateRangeHeading()
 
@@ -923,16 +929,22 @@ cutButton:addMouseUpHandler(function()
 end)
 
 local cutAvailable -- in a replay: the button is greyed out elsewhere
+local besideAtmoPlay = atmoPlayRuns()
 local function updateCutButton(state)
-    local now = state.replay_mode > 0
-    if now == cutAvailable then return end
+    local atmoPlay = atmoPlayRuns()
+    local now = state.replay_mode > 0 and not atmoPlay
+    if now == cutAvailable and atmoPlay == besideAtmoPlay then return end
+    if atmoPlay ~= besideAtmoPlay then
+        besideAtmoPlay = atmoPlay
+        updateRangeHeading()
+    end
     cutAvailable = now
     if now then
         cutButton:activate()
         setCutResult(" ")
     else
         cutButton:deactivate()
-        setCutResult("Watch a replay to cut it")
+        setCutResult(atmoPlay and "Cut doesn't work with Atmo Play" or "Watch a replay to cut it")
     end
 end
 updateCutButton(ws)
@@ -962,7 +974,7 @@ copyright:addAdaptedText(true, "script by joopez", nil, nil, FONTS.SMALL, CENTER
 local sizeBefore = get_option("memsize") -- the player's own, given back on close
 local sizeSet -- the size this script set
 
-if ws.replay_mode ~= 1 and get_option("replaycache") < 2 then -- no replay playing: the cache on at once
+if not atmoPlayRuns() and ws.replay_mode ~= 1 and get_option("replaycache") < 2 then -- no replay playing: on at once
     set_option("replaycache", 2)
 end
 
@@ -1001,7 +1013,7 @@ local function fitReplay()
     local ours = reopened
     reopened = false
     ws = get_world_state()
-    if ws.game_type ~= 0 or ws.replay_mode ~= 1 or get_replay_cache() > 0 then return end
+    if atmoPlayRuns() or ws.game_type ~= 0 or ws.replay_mode ~= 1 or get_replay_cache() > 0 then return end
     local size = sizeFor(ws.game_frame)
     if not size then
         custom_echo("This replay is too long for the replay cache, Focus can't rewind it", COLORS.ORANGE)
@@ -1042,7 +1054,7 @@ add_hook("enter_frame", hookName, function()    -- per frame
     end
     ws = get_world_state()
     if ws.match_frame % 10 ~= 0 then return end --check every 10 frames to reduce overhead
-    if ws.replay_mode > 0 and autoRewinding then
+    if ws.replay_mode > 0 and autoRewinding and not atmoPlayRuns() then
         rewindIfOutOfBounds()
     end
 end)

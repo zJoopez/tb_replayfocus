@@ -401,7 +401,7 @@ local windowHolder, windowWorkArea, windowMover = TBMenu:spawnMoveableWindow({
     x = 10,
     y = 100,
     w = 320,
-    h = 395,
+    h = 398,
 })
 
 local content = windowWorkArea:addChild({
@@ -572,6 +572,12 @@ updateHeight(40)
 local CUT_STEP = 0.006 -- physics step (s): a body's velocity is its move over one frame / this
 local CUT_WAIT = 3 -- draws after a rewind before the game's bodies are the new frame's
 local darker = TB_MENU_DEFAULT_DARKER_COLOR
+local cutResult = focusRows:addChild({
+    pos = { 0, height },
+    size = { content.size.w, 20 },
+    bgColor = { 0, 0, 0, 0 }
+})
+updateHeight(22)
 local cutButton = focusRows:addChild({
     pos = { 0, height },
     size = { content.size.w, 26 },
@@ -584,13 +590,7 @@ local cutButton = focusRows:addChild({
     rounded = 4,
 })
 cutButton:addAdaptedText(false, "Cut to new replay", nil, nil, FONTS.LMEDIUM, CENTERMID, 0.7)
-updateHeight(30)
-local cutResult = focusRows:addChild({
-    pos = { 0, height },
-    size = { content.size.w, 20 },
-    bgColor = { 0, 0, 0, 0 }
-})
-updateHeight(25)
+updateHeight(26 + 10) -- the footer's gap, the same in every joopez script
 
 local function setCutResult(text)
     cutResult:addAdaptedText(true, text, nil, nil, FONTS.LMEDIUM, CENTERMID, 0.6)
@@ -977,22 +977,15 @@ local function updateRows(state, shown)
 end
 updateRows(ws)
 
--- info
-local info = content:addChild({
-    pos = { 0, height },
-    size = { content.size.w, 15 },
-    bgColor = { 0, 0, 0, 0 }
-})
-info:addAdaptedText(true, "F1 shows/hides window", nil, nil, FONTS.SMALL, CENTER, 0.6)
-updateHeight(15)
-
--- copyright
-local copyright = content:addChild({
-    pos = { 0, height },
-    size = { content.size.w, 15 },
-    bgColor = { 0, 0, 0, 0 }
-})
-copyright:addAdaptedText(true, "script by joopez", nil, nil, FONTS.SMALL, CENTER, 0.6)
+-- footer
+for _, text in ipairs({ "F1 shows/hides window", "script by joopez" }) do
+    local line = content:addChild({
+        pos = { 0, updateHeight(15) },
+        size = { content.size.w, 15 },
+        bgColor = { 0, 0, 0, 0 }
+    })
+    line:addAdaptedText(true, text, nil, nil, FONTS.SMALL, CENTER, 0.8)
+end
 
 -- General
 

@@ -32,10 +32,16 @@ local autoSmc = false
 
 -- Functions
 
----Focus and Cut need the replay cache, Atmo Play's props need it off: while it runs both are blocked and the cache is
----left to it
+---Atmo Play's props need the replay cache off: while it runs the cache is left to it
 local function atmoPlayRuns()
     return ATMOPLAY ~= nil
+end
+
+---Where Focus and Cut are blocked, nil when they work: they need the replay cache, and rooms have none
+---@return string?
+local function blockedWhere(state)
+    if state.game_type ~= 0 then return "in multiplayer" end
+    if atmoPlayRuns() then return "with Atmo Play" end
 end
 
 ---The last frame Focus can start at, 0 in replays shorter than minRange
@@ -97,7 +103,7 @@ local function setSmc(x)
 end
 
 local function rewindIfOutOfBounds()
-    if (ws.game_type == 0 and edited) then -- can't force cache on mp
+    if edited then
         createTempReplay()
         openTempReplay()
         edited = false
@@ -106,7 +112,7 @@ local function rewindIfOutOfBounds()
     local startFrame = math.min(replayBounds.startFrame, lastStart()) -- extra protection
     local currentFrame = ws.match_frame or 0
     if currentFrame < startFrame or currentFrame > replayBounds.endFrame then
-        if get_replay_cache() == 0 then return end -- does nothing uncached (multiplayer)
+        if get_replay_cache() == 0 then return end -- does nothing uncached
         rewind_replay_to_frame(startFrame)
         -- custom_echo("Replay out of bounds at frame " .. currentFrame .. ", rewinding to " .. startFrame,
         --     COLORS.VIOLET)
@@ -462,7 +468,7 @@ spawnToggleEntry("Auto SMC", autoSmc, function(value)
     autoSmc = value
 end)
 
--- the Focus and Cut rows, hidden together beside Atmo Play. As big as content: their places count from its top
+-- the Focus and Cut rows, hidden together where they're blocked. As big as content: their places count from its top
 local focusRows = content:addChild({
     pos = { 0, 0 },
     size = { content.size.w, content.size.h },
@@ -939,25 +945,27 @@ cutButton:addMouseUpHandler(function()
 end)
 
 -- stands in for the rows
-local atmoPlayNote = content:addChild({
+local blockedNote = content:addChild({
     pos = { 0, focusRowsTop },
     size = { content.size.w, height - focusRowsTop },
     bgColor = { 0, 0, 0, 0 }
 })
-atmoPlayNote:addAdaptedText(true, "Focus and Cut don't work\nwith Atmo Play", nil, nil, FONTS.LMEDIUM, CENTERMID, 0.7)
 
-local besideAtmoPlay
+local blockedShown = false ---@type string|false|nil blockedWhere's answer the window shows, false: none yet
 local cutAvailable -- in a replay: the button is greyed out elsewhere
 ---@param shown boolean? the window was just shown, which shows every row and turns the button on
 local function updateRows(state, shown)
     if not content.displayed then return end -- F1 calls it again
-    local atmoPlay = atmoPlayRuns()
-    local canCut = state.replay_mode > 0 and not atmoPlay
-    if not shown and atmoPlay == besideAtmoPlay and canCut == cutAvailable then return end
-    if shown or atmoPlay ~= besideAtmoPlay then
-        besideAtmoPlay = atmoPlay
-        local on, off = focusRows, atmoPlayNote
-        if atmoPlay then on, off = off, on end
+    local blocked = blockedWhere(state)
+    local canCut = state.replay_mode > 0 and not blocked
+    if not shown and blocked == blockedShown and canCut == cutAvailable then return end
+    if shown or blocked ~= blockedShown then
+        blockedShown = blocked
+        local on, off = focusRows, blockedNote
+        if blocked then
+            on, off = off, on
+            blockedNote:addAdaptedText(true, "Focus and Cut don't work\n" .. blocked, nil, nil, FONTS.LMEDIUM, CENTERMID, 0.7)
+        end
         off:hide()
         on:show()
     end
@@ -1074,7 +1082,7 @@ add_hook("enter_frame", hookName, function()    -- per frame
     end
     ws = get_world_state()
     if ws.match_frame % 10 ~= 0 then return end --check every 10 frames to reduce overhead
-    if ws.replay_mode > 0 and autoRewinding and not atmoPlayRuns() then
+    if ws.replay_mode > 0 and autoRewinding and not blockedWhere(ws) then
         rewindIfOutOfBounds()
     end
 end)

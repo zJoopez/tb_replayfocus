@@ -17,6 +17,8 @@ Plan steps:
   blocked (one line stands in for their rows) and the cache is left to Atmo Play, which turns it off for mods with props. Dropped:
   forcing the cache off and reopening cached replays (more code), neither script starting beside the other (loses Mod
   Loading, Default Textures, Auto SMC).
+- **Multiplayer** (user, 2026-12-24): rooms have no replay cache, Focus and Cut are blocked the same way (`game_type` not 0;
+  a saved online fight watched in single player is 0).
 
 ## Findings (read from the code, 2026-11-26)
 
